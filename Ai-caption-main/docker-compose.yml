@@ -1,0 +1,27 @@
+services:
+  backend:
+    build: .
+    env_file: .env
+    command: >
+      sh -c "python manage.py migrate &&
+             gunicorn caption_generator.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120"
+    ports:
+      - "8000:8000"
+    volumes:
+      - media:/app/media
+      - sqlite-data:/app/data
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run build && npm run preview -- --host 0.0.0.0"
+    ports:
+      - "4173:4173"
+    volumes:
+      - ./frontend:/app
+    depends_on:
+      - backend
+
+volumes:
+  media:
+  sqlite-data:

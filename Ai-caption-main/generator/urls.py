@@ -1,0 +1,30 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("", views.health_api, name="health_api"),
+    path("api/auth/signup/", views.signup_api, name="signup_api"),
+    path("api/auth/login/", views.login_api, name="login_api"),
+    path("api/auth/google/", views.google_oauth_api, name="google_oauth_api"),
+    path("api/auth/refresh/", views.refresh_token_api, name="refresh_token_api"),
+    path("api/auth/forgot-password/", views.forgot_password_api, name="forgot_password_api"),
+    path("api/auth/reset-password/", views.reset_password_api, name="reset_password_api"),
+    path("api/auth/verify-email/", views.verify_email_api, name="verify_email_api"),
+    path("api/auth/resend-verification/", views.resend_verification_api, name="resend_verification_api"),
+    path("api/auth/me/", views.current_user_api, name="current_user_api"),
+    path("api/plans/", views.plans_api, name="plans_api"),
+    path("api/payments/create-order/", views.create_razorpay_order_api, name="create_razorpay_order_api"),
+    path("api/payments/verify/", views.verify_razorpay_payment_api, name="verify_razorpay_payment_api"),
+    path("api/payments/history/", views.payment_history_api, name="payment_history_api"),
+    path("api/subscription/", views.subscription_api, name="subscription_api"),
+    path("api/caption-options/", views.caption_options_api, name="caption_options_api"),
+    path("api/generate-caption/", views.generate_caption, name="generate_caption_api"),
+    path("api/history/", views.caption_history_api, name="caption_history_api"),
+    path("api/history/<int:caption_id>/", views.caption_detail_api, name="caption_detail_api"),
+    path("api/ai/<str:tool>/", views.ai_tool_api, name="ai_tool_api"),
+    path("api/analytics/", views.analytics_api, name="analytics_api"),
+    path("api/workspaces/", views.workspaces_api, name="workspaces_api"),
+    path("api/referrals/", views.referrals_api, name="referrals_api"),
+    path("api/api-keys/", views.api_keys_api, name="api_keys_api"),
+    path("api/public/generate-caption/", views.public_generate_api, name="public_generate_api"),
+]
