@@ -1,6 +1,9 @@
-import { BadgeIndianRupee, CheckCircle, Crown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Crown, ShieldCheck, XCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { apiCreatePaymentOrder, apiPlans, apiVerifyPayment } from "../api/captions.js";
+import { ActivePlanBanner } from "./ActivePlanBanner.jsx";
+import { PaymentHistory } from "./PaymentHistory.jsx";
+import { PricingCard } from "./PricingCard.jsx";
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -17,13 +20,49 @@ function loadRazorpayScript() {
   });
 }
 
-export function BillingPanel({ user, onUserUpdate, payments = [], onCancel }) {
+const planCopy = {
+  free: {
+    name: "Free",
+    description: "For testing Captionly before upgrading.",
+    features: ["5 free captions", "AI-powered generation", "Basic history", "Community support"],
+  },
+  weekly: {
+    name: "Weekly 20",
+    description: "A focused weekly boost for regular posting.",
+    features: ["20 premium captions", "AI-powered generation", "Priority processing", "Premium support"],
+  },
+  monthly: {
+    name: "Monthly Unlimited",
+    description: "Best for creators, agencies, and active brands.",
+    features: ["Unlimited captions", "AI-powered generation", "Priority processing", "Premium support"],
+  },
+};
+
+function normalizePlans(plans) {
+  const fallbackPlans = [
+    { id: "free", name: "Free", price: 0, duration: "Lifetime", caption_limit: 5 },
+    { id: "weekly", name: "Weekly 20", price: 99, duration: "7 days", caption_limit: 20 },
+    { id: "monthly", name: "Monthly Unlimited", price: 299, duration: "30 days", caption_limit: null },
+  ];
+
+  return (plans.length ? plans : fallbackPlans).map((plan) => ({
+    ...plan,
+    ...(planCopy[plan.id] || {}),
+  }));
+}
+
+export function BillingPanel({ user, onUserUpdate, payments = [], onCancel, onPaymentsRefresh }) {
   const [plans, setPlans] = useState([]);
   const [razorpayKey, setRazorpayKey] = useState("");
   const [isPaying, setIsPaying] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const usage = user?.usage || {};
+  const visiblePlans = useMemo(() => normalizePlans(plans), [plans]);
+  const activePlan = usage.is_premium 
+  ? (usage.plan === 'weekly' ? 'Weekly 20' : 'Unlimited') 
+  : "free";
 
   useEffect(() => {
     async function loadPlans() {
@@ -37,6 +76,7 @@ export function BillingPanel({ user, onUserUpdate, payments = [], onCancel }) {
 
   async function buyPlan(planId) {
     setError("");
+    setSuccess("");
     setIsPaying(planId);
 
     try {
@@ -60,6 +100,8 @@ export function BillingPanel({ user, onUserUpdate, payments = [], onCancel }) {
         handler: async (response) => {
           const data = await apiVerifyPayment(response);
           onUserUpdate(data.user);
+          await onPaymentsRefresh?.();
+          setSuccess("Payment successful. Your active plan has been refreshed.");
           setIsPaying("");
         },
         modal: {
@@ -77,61 +119,81 @@ export function BillingPanel({ user, onUserUpdate, payments = [], onCancel }) {
     }
   }
 
+  async function handleCancel() {
+    setError("");
+    setSuccess("");
+    try {
+      await onCancel?.();
+      setSuccess("Subscription cancelled. You are back on the Free plan.");
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
-    <section className="panel billing-panel">
-      <div className="panel-header">
-        <h2>Plans</h2>
-        <Crown size={18} />
+    <section className="billing-page">
+      <div className="billing-hero">
+        <span className="billing-eyebrow">
+          <Crown size={16} />
+          Captionly Pro
+        </span>
+        <h2>Choose the plan that fits your content workflow</h2>
+        <p>Simple pricing, premium caption generation, and a clean billing experience.</p>
       </div>
 
-      <div className="usage-card">
-        <strong>{usage.is_premium ? "Unlimited active" : `${usage.free_remaining ?? 0} free left`}</strong>
-        <span>{usage.is_premium ? `Valid till ${new Date(usage.premium_until).toLocaleDateString()}` : "Free users get 5 caption generations."}</span>
-      </div>
+      <ActivePlanBanner usage={usage} />
 
-      <div className="plan-list">
-        {plans.map((plan) => (
-          <article className="plan-card" key={plan.id}>
-            <div>
-              <h3>{plan.name}</h3>
-              <p>{plan.duration}</p>
-            </div>
-            <strong>{plan.price === 0 ? "Free" : `INR ${plan.price}`}</strong>
-            <span>{plan.caption_limit ? `${plan.caption_limit} captions` : "Unlimited captions"}</span>
-            {plan.price === 0 ? (
-              <div className="included-label">
-                <CheckCircle size={15} />
-                Included
-              </div>
-            ) : (
-              <button className="small-primary-button" type="button" disabled={!!isPaying} onClick={() => buyPlan(plan.id)}>
-                <BadgeIndianRupee size={16} />
-                {isPaying === plan.id ? "Opening" : "Buy"}
-              </button>
-            )}
-          </article>
-        ))}
-      </div>
-
-      {usage.is_premium && (
-        <button className="secondary-button billing-action" type="button" onClick={onCancel}>
-          Cancel subscription
-        </button>
+      {!usage.is_premium && (
+        <div className="free-usage-banner">
+          <ShieldCheck size={18} />
+          <span>{usage.free_remaining ?? 0} free generations remaining</span>
+        </div>
       )}
 
-      <div className="mini-table">
-        <strong>Payment history</strong>
-        {payments.length === 0 && <span className="muted">No payments yet.</span>}
-        {payments.slice(0, 5).map((payment) => (
-          <div key={payment.id}>
-            <span>{payment.plan}</span>
-            <span>INR {payment.amount}</span>
-            <span>{payment.status}</span>
-          </div>
+      <div className="pricing-grid">
+        {visiblePlans.map((plan) => (
+          <PricingCard
+            key={plan.id}
+            plan={plan}
+            active={activePlan === plan.id}
+            popular={plan.id === "monthly"}
+            paying={isPaying}
+            onUpgrade={buyPlan}
+          />
         ))}
       </div>
 
-      {error && <div className="error-box compact">{error}</div>}
+      {success && <div className="billing-toast success">{success}</div>}
+      {error && <div className="billing-toast error">{error}</div>}
+
+      <section className="subscription-management">
+        <div className="billing-section-heading">
+          <div>
+            <span>Subscription</span>
+            <h3>Manage Plan</h3>
+          </div>
+          <span className={`active-plan-chip ${usage.is_premium ? "is-live" : ""}`}>
+            {usage.is_premium ? "Active Plan" : "Free Plan"}
+          </span>
+        </div>
+
+        <div className="subscription-details">
+          <div>
+            <span>Current plan</span>
+            <strong>{usage.is_premium ? (usage.plan === 'weekly' ? 'Weekly 20' : 'Unlimited') : "Free"}</strong>
+          </div>
+          <div>
+            <span>Expiry date</span>
+            <strong>{usage.premium_until ? new Date(usage.premium_until).toLocaleDateString("en-IN") : "-"}</strong>
+          </div>
+          <button className="cancel-subscription-button" type="button" disabled={!usage.is_premium} onClick={handleCancel}>
+            <XCircle size={18} />
+            Cancel Subscription
+          </button>
+        </div>
+      </section>
+
+      <PaymentHistory payments={payments} />
     </section>
   );
 }

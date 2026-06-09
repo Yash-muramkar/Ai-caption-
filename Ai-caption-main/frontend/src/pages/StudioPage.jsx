@@ -47,6 +47,10 @@ export function StudioPage({ user, onUserUpdate }) {
   const [isLoading, setIsLoading] = useState(false);
   const previewUrl = useObjectUrl(file);
 
+
+
+  const [showUpgradePopup, setShowUpgradePopup] = useState(false);
+  const [upgradeMessage, setUpgradeMessage] = useState("");
   const tabs = useMemo(() => [
     ["studio", "Studio"],
     ["dashboard", "Dashboard"],
@@ -120,9 +124,10 @@ export function StudioPage({ user, onUserUpdate }) {
       const errorMsg = err.message || "";
       console.log("Caption generation error:", errorMsg);
       setError(errorMsg);
-      if (errorMsg.includes("Free limit finished") || errorMsg.includes("Upgrade")) {
-        console.log("Redirecting to billing tab...");
-        setTimeout(() => setActiveTab("billing"), 100);
+      if (err?.status === 402 || errorMsg.includes("limit") || errorMsg.includes("Upgrade")) {
+      setUpgradeMessage(errorMsg);
+      setShowUpgradePopup(true);
+
       }
     } finally {
       setIsLoading(false);
@@ -176,7 +181,7 @@ export function StudioPage({ user, onUserUpdate }) {
           <section className="panel workspace-panel">
             <div className="panel-header">
               <h2>Caption Studio</h2>
-              <span className="status-pill">JWT + refresh secured</span>
+              <WandSparkles size={18} />
             </div>
             <div className="control-grid">
               <Select label="Tone" value={options.tone} items={availableOptions?.tones || ["friendly"]} onChange={(tone) => setOptions({ ...options, tone })} />
@@ -190,6 +195,25 @@ export function StudioPage({ user, onUserUpdate }) {
             </div>
             <MediaPreview file={file} url={previewUrl} />
             <CaptionResult caption={caption} onCaptionChange={setCaption} />
+            {showUpgradePopup && (
+                <div style={{position:"fixed",top:0,left:0,width:"100%",height:"100%",background:"rgba(0,0,0,0.5)",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                    <div style={{background:"white",borderRadius:"16px",padding:"32px",maxWidth:"400px",textAlign:"center",boxShadow:"0 20px 60px rgba(0,0,0,0.3)"}}>
+                        <div style={{fontSize:"48px",marginBottom:"12px"}}>⚡</div>
+                        <h3 style={{marginBottom:"8px",fontSize:"20px"}}>Limit Reached!</h3>
+                        <p style={{color:"#666",marginBottom:"24px"}}>{upgradeMessage}</p>
+                        <button 
+                            style={{background:"#2563eb",color:"white",border:"none",borderRadius:"8px",padding:"12px 24px",fontSize:"16px",cursor:"pointer",width:"100%",marginBottom:"8px"}}
+                            onClick={() => { setShowUpgradePopup(false); setActiveTab("billing"); }}>
+                            Upgrade Now 🚀
+                        </button>
+                        <button 
+                            style={{background:"transparent",border:"1px solid #ddd",borderRadius:"8px",padding:"10px 24px",fontSize:"14px",cursor:"pointer",width:"100%",color:"#666"}}
+                            onClick={() => setShowUpgradePopup(false)}>
+                            Maybe Later
+                        </button>
+                    </div>
+                </div>
+              )}
             {error && <div className="error-box">{error}</div>}
             <button className="primary-button" type="button" disabled={!file || isLoading} onClick={generateCaption}>
               <WandSparkles size={19} />
@@ -202,7 +226,11 @@ export function StudioPage({ user, onUserUpdate }) {
       {activeTab === "dashboard" && (
         <section className="metrics-grid">
           <Metric icon={<UserRound />} label="Plan" value={user.usage?.plan || "free"} />
-          <Metric icon={<WandSparkles />} label="Free remaining" value={user.usage?.free_remaining ?? 0} />
+          <Metric icon={<WandSparkles />} label="Remaining captions" value={
+  user.usage?.is_premium && user.usage?.plan === 'monthly' 
+    ? 'Unlimited' 
+    : user.usage?.free_remaining ?? 0
+} />
           <Metric icon={<Hash />} label="Saved captions" value={history.length} />
           <Metric icon={<Link />} label="Referral code" value={referrals?.code || user.usage?.referral_code || "-"} />
         </section>
@@ -224,7 +252,7 @@ export function StudioPage({ user, onUserUpdate }) {
         </section>
       )}
 
-      {activeTab === "billing" && <BillingPanel user={user} onUserUpdate={onUserUpdate} payments={payments} onCancel={cancelSubscription} />}
+      {activeTab === "billing" && <BillingPanel user={user} onUserUpdate={onUserUpdate} payments={payments} onCancel={cancelSubscription} onPaymentsRefresh={refreshPayments} />}
 
       {activeTab === "developers" && (
         <section className="panel tools-panel">

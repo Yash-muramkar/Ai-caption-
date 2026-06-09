@@ -67,9 +67,17 @@ class UserProfile(TimestampedModel):
         return bool(self.premium_until and self.premium_until > timezone.now())
 
     def can_generate(self):
-        return self.is_premium_active() or self.free_generations_used < 5
+     if self.plan == self.PLAN_MONTHLY and self.is_premium_active():
+        return True  # unlimited
+     if self.plan == self.PLAN_WEEKLY and self.is_premium_active():
+        return self.free_generations_used < 20
+     return self.free_generations_used < 5  # free plan
 
     def remaining_free_generations(self):
+        if self.plan == self.PLAN_MONTHLY and self.is_premium_active():
+            return 99999  # unlimited
+        if self.plan == self.PLAN_WEEKLY and self.is_premium_active():
+            return max(0, 20 - self.free_generations_used)
         return max(0, 5 - self.free_generations_used)
 
     def __str__(self):

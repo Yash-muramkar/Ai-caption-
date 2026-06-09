@@ -49,6 +49,7 @@ export function apiForgotPassword(email) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email }),
   });
+   
 }
 
 export function apiResetPassword(token, password) {

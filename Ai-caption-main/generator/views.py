@@ -16,7 +16,10 @@ from django.core.files.storage import FileSystemStorage
 from django.db.models import Count, Q, Sum
 from django.http import JsonResponse
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
+
+
+
+from .services.groq_service import generate_vision_caption
 
 from .auth_utils import create_access_token, get_bearer_user, jwt_required
 from .blip_model import generate_blip_captions
@@ -46,11 +49,11 @@ from .services.auth_service import (
 )
 from .services.groq_service import generate_instagram_caption
 from .validators import clean_text, validate_upload
-
+from django.views.decorators.csrf import csrf_exempt
 
 PLAN_DETAILS = {
     "free": {"name": "Free", "amount": 0, "duration_days": 0, "limit": 5},
-    "weekly": {"name": "Weekly Unlimited", "amount": 99, "duration_days": 7, "limit": None},
+    "weekly": {"name": "Weekly 10", "amount": 99, "duration_days": 7, "limit": 10},
     "monthly": {"name": "Monthly Unlimited", "amount": 299, "duration_days": 30, "limit": None},
 }
 
@@ -74,24 +77,71 @@ def _error(message, status=400):
     return JsonResponse({"error": message}, status=status)
 
 
-def _extract_phone_numbers(ocr_text):
+def _extract_phone_numbers(ocr_text, max_numbers=None):
     phone_pattern = r"(\+91[\s-]?[6-9]\d{9}|91[\s-]?[6-9]\d{9}|[6-9]\d{9})"
     raw_numbers = re.findall(phone_pattern, ocr_text or "")
     clean_numbers = []
+    seen = set()
     for num in raw_numbers:
         cleaned = re.sub(r"[\s-]", "", num)
         if cleaned.startswith("91") and len(cleaned) == 12:
             cleaned = "+" + cleaned
         if len(cleaned) == 10:
             cleaned = "+91" + cleaned
-        clean_numbers.append(cleaned)
-    return sorted(set(clean_numbers))
+        if cleaned not in seen:
+            seen.add(cleaned)
+            clean_numbers.append(cleaned)
+            if max_numbers and len(clean_numbers) >= max_numbers:
+                break
+    return clean_numbers
 
 
-def _extract_websites(ocr_text):
-    website_pattern = r"((?:https?://)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,})"
-    return sorted({site.strip().replace(" ", "").replace(",", ".") for site in re.findall(website_pattern, ocr_text or "")})
+import re
 
+def _extract_websites(text):
+    if not text:
+        return []
+    
+    pattern = r'(?:https?://)?(?:www\.)?([a-zA-Z0-9\-]+\.[a-zA-Z]{2,})(?:/[^\s]*)?'
+    matches = re.findall(pattern, text)
+    
+    # Clean aur deduplicate
+    websites = []
+    seen = set()
+    for match in matches:
+        # Phone numbers aur IPs ignore karo
+        if re.match(r'^\d+\.\d+', match):
+            continue
+        url = f"www.{match}" if not match.startswith("www.") else match
+        if url not in seen:
+            seen.add(url)
+            websites.append(url)
+    
+    return websites
+
+
+def _append_contact_info(caption, contact_info):
+    if not contact_info:
+        return caption.strip()
+
+    lines = [line.rstrip() for line in caption.strip().splitlines()]
+    contact_prefixes = ("contact:", "visit:", "website:", "cta:")
+    lines = [
+        line for line in lines
+        if not line.strip().lower().startswith(contact_prefixes)
+    ]
+    contact_lines = [line.strip() for line in contact_info.splitlines() if line.strip()]
+
+    hashtag_index = next(
+        (index for index, line in enumerate(lines) if line.strip().startswith("#")),
+        None,
+    )
+    if hashtag_index is None:
+        return "\n".join(lines + [""] + contact_lines).strip()
+
+    return "\n".join(
+        lines[:hashtag_index] + [""] + contact_lines + [""] + lines[hashtag_index:]
+    ).strip()
 
 def _get_profile(user):
     profile, _created = UserProfile.objects.get_or_create(user=user)
@@ -108,7 +158,7 @@ def _profile_payload(user):
         "is_premium": profile.is_premium_active(),
         "premium_until": profile.premium_until.isoformat() if profile.premium_until else None,
         "free_used": profile.free_generations_used,
-        "free_limit": 5,
+        "free_limit": 20 if profile.plan == 'weekly' and profile.is_premium_active() else 5,
         "free_remaining": profile.remaining_free_generations(),
         "email_verified": profile.email_verified,
         "referral_code": profile.referral_code,
@@ -420,11 +470,14 @@ def _generate_caption_for_user(request, user):
     profile = _get_profile(user)
     if not profile.can_generate():
         return _error("Free limit finished. Upgrade to continue generating captions.", 402)
+    
     file = validate_upload(request.FILES.get("media"))
     options = _caption_options_from_request(request)
     fs = FileSystemStorage()
     filename = fs.save(file.name, file)
     path = fs.path(filename)
+
+    # Video frame extract
     if file.content_type.startswith("video"):
         video = cv2.VideoCapture(path)
         success, image = video.read()
@@ -435,30 +488,277 @@ def _generate_caption_for_user(request, user):
         cv2.imwrite(frame_path, image)
         video.release()
         path = frame_path
-    blip_captions = generate_blip_captions(path)
-    raw_caption = "\n".join(blip_captions)
+
+    # OCR
     ocr_text = extract_text(path)
-    prompt = build_caption_prompt(raw_caption, ocr_text, options)
-    caption = generate_instagram_caption(prompt)
-    cta_parts = []
-    if phones := _extract_phone_numbers(ocr_text):
-        cta_parts.append("Contact: " + ", ".join(phones))
-    if websites := _extract_websites(ocr_text):
-        cta_parts.append("Visit: " + ", ".join(websites))
-    if cta_parts:
-        caption = f"{caption}\n\n{' | '.join(cta_parts)}"
-    hashtags = generate_ai_tool("hashtags", prompt, options)
-    final_caption = f"{caption}\n\n{hashtags}"
+    phones = _extract_phone_numbers(ocr_text, max_numbers=4)
+    websites = _extract_websites(ocr_text)
+
+    contact_info = ""
+    if phones:
+        contact_info += "Contact: " + " | ".join(phones)
+    if websites:
+        contact_info += "\nVisit: " + " | ".join(websites)
+
+    # Image to base64
+    import base64
+    with open(path, "rb") as img_file:
+        image_data = base64.b64encode(img_file.read()).decode("utf-8")
+
+    # Detect extension
+    ext = path.split(".")[-1].lower()
+    mime = "image/jpeg" if ext in ["jpg", "jpeg"] else f"image/{ext}"
+
+    # Build prompt
+    tone = options.get("tone", "friendly")
+    length = options.get("length", "medium")
+    platform = options.get("platform", "instagram")
+    language = options.get("language", "English")
+    emoji_level = options.get("emoji_level", 2)
+
+    length_instruction = {
+        "short": "Keep caption under 50 words.",
+        "medium": "Write 60-100 words.",
+        "long": "Write 120-180 words.",
+    }.get(length, "Write 60-100 words.")
+
+    emoji_instruction = (
+        "Use NO emojis." if emoji_level == 0
+        else f"Use maximum {emoji_level} emojis naturally."
+    )
+
+    prompt_text = f"""You are an elite {platform} caption writer.
+
+Look at this image carefully and write a caption based on what you actually see.
+
+REQUIREMENTS:
+- Platform: {platform}
+- Tone: {tone}
+- Language: {language}
+- {length_instruction}
+- {emoji_instruction}
+- Read the OCR text carefully — use the EXACT brand name, tagline, or message from the image as your inspiration.
+- DO NOT write generic captions like "Ready to take your business..." or "Ever feel like..." — these are boring AI patterns, strictly avoid.
+- DO NOT start caption with "Are you", "Ever", "Ready to", "Imagine" — banned openers.
+- Write something SPECIFIC to this image — if it says "Happy Women's Day", write about that. If it says "Marketing costly nahi", write about that.
+- Caption ko image ke message se aage le jao — emotion, story, ya fresh perspective add karo.
+- Short, punchy, human — not salesy.
+
+OUTPUT FORMAT (strictly follow):
+
+[caption - 2 to 3 punchy lines]
+
+[CTA - contact numbers aur website]
+
+[hashtags - 12 to 15 relevant ones]
+
+Return ONLY this. Nothing else.
+# Step 1 — Image pehle describe karwao
+describe_prompt = Look at this image very carefully and tell me:
+1. What is the EXACT text written in this image? (read every single word)
+2. What is the brand name?
+3. What is the main message or occasion?
+4. What is shown visually?
+  
+- NEVER repeat or paraphrase the image text directly
+- Instead, write what a human would FEEL or THINK after seeing this message
+- Be a storyteller, not a copy machine
+
+
+List everything precisely."""
+    describe_prompt = """Analyze this image in detail. Describe:
+- Main subject and what's happening
+- Visual style, colors, mood
+- Any text visible in the image
+- Setting/background/context
+List everything precisely.
+STRICT RULES:
+- You are a creative copywriter, NOT a transcription machine
+- The image text is your THEME only — never copy it word for word
+- Transform the message into a human insight, emotion, or story
+- Ask yourself: "What would a person FEEL or THINK after seeing this?" — write that
+- BANNED openers: any phrase that directly appears in the image text
+- BANNED pattern: starting caption with image text directly
+- Write punchy, real, copywriter-style — 2 to 3 lines max
+- Sound like a human Instagram creator, not a corporate bot
+- Every image is different — read the theme and write something FRESH and ORIGINAL
+- Language: {language}
+- Tone: {tone}
+- {emoji_instruction}
+
+"""
+
+    describe_prompt = f"""You are an elite {platform} caption writer for Indian social media brands.
+
+Look at this image and write the final social media caption in one response.
+
+OCR TEXT FROM IMAGE:
+{ocr_text or "No OCR text found."}
+
+REQUIREMENTS:
+- Platform: {platform}
+- Tone: {tone}
+- Language: {language}
+- {length_instruction}
+- {emoji_instruction}
+- Use the image text as the theme, but do not start by copying it word-for-word.
+- Make the caption specific to this creative, not a generic business caption.
+- For text-heavy posters, turn the message into a human insight, benefit, or story.
+- Avoid weak openers: "Are you", "Ever", "Ready to", "Imagine", "In today's world".
+- Do not include phone numbers in the caption. Backend will add exact OCR phone numbers.
+- If a website is visibly present, add it only as a final line like: WEBSITE: www.example.com
+- If no website is visible, add final line: WEBSITE: NONE
+
+OUTPUT FORMAT:
+[caption in 2 to 4 short lines]
+
+[12 to 15 relevant hashtags]
+
+WEBSITE: [website or NONE]
+
+Return only this. No headings, no analysis, no explanation.
+"""
+
+    raw_description = generate_vision_caption(image_data, mime, describe_prompt)
+    print("GROQ VISION CAPTION READY")
+
+    vision_websites = _extract_websites(raw_description)
+    websites = list(dict.fromkeys(websites + vision_websites))
+    contact_parts = []
+    if phones:
+        contact_parts.append("Contact: " + " | ".join(phones))
+    if websites:
+        contact_parts.append("Visit: " + " | ".join(websites))
+    contact_info = "\n".join(contact_parts)
+
+    # Step 2 — Ab us description ko prompt mein add karo
+    prompt_text = prompt_text + f"""
+
+    WHAT AI SAW IN THIS IMAGE:
+    {raw_description}
+
+    Use the EXACT text and brand name from above as the heart of your caption.
+    DO NOT ignore the image text.
+DO NOT start with: Are you / Ever / Ready to / Imagine / Peeking / This woman / This man
+"""
+    contact_instruction = "Do not include phone numbers, websites, addresses, prices, or offers. The backend will add contact details after the caption if OCR found them."
+
+    prompt_text = f"""You are an elite {platform} caption writer for Indian social media brands.
+
+Write a caption for the uploaded image using the image facts below.
+
+IMAGE FACTS FROM VISION MODEL:
+{raw_description}
+
+OCR TEXT FROM IMAGE:
+{ocr_text or "No OCR text found."}
+
+CAPTION REQUIREMENTS:
+- Platform: {platform}
+- Tone: {tone}
+- Language: {language}
+- {length_instruction}
+- {emoji_instruction}
+- Use the image text as the theme, but do not start by copying it word-for-word.
+- Make the caption specific to this creative, not a generic business caption.
+- For text-heavy posters, turn the message into a human insight, benefit, or story.
+- Keep the first line punchy and original.
+- Avoid these weak openers: "Are you", "Ever", "Ready to", "Imagine", "In today's world".
+- Avoid repeating the same sentence structure as the poster.
+- {contact_instruction}
+
+OUTPUT FORMAT:
+[caption in 2 to 4 short lines]
+
+[12 to 15 relevant hashtags]
+
+Return only the caption and hashtags. No headings, no explanation.
+"""
+    prompt_text = describe_prompt
+    final_caption = raw_description
+    final_caption = _append_contact_info(final_caption, contact_info)
+
     workspace = Workspace.objects.filter(memberships__user=user).first()
     item = GeneratedCaption.objects.create(
-        user=user, workspace=workspace, media=filename, raw_caption=raw_caption, final_caption=final_caption,
-        hashtags=hashtags, ai_model="blip-groq", prompt=prompt, **options,
+        user=user, workspace=workspace, media=filename,
+        raw_caption=ocr_text, final_caption=final_caption,
+        hashtags="", ai_model="groq-vision", prompt=prompt_text, **options,
     )
-    if not profile.is_premium_active():
+    
+    if profile.plan != 'monthly':
         profile.free_generations_used += 1
         profile.save(update_fields=["free_generations_used", "updated_at"])
-    log_activity(user, "caption.generated", {"caption_id": item.id, **options}, request)
+        log_activity(user, "caption.generated", {"caption_id": item.id, **options}, request)
+    if not profile.can_generate():
+      if profile.plan == 'weekly' and profile.is_premium_active():
+        return _error("Weekly 20 limit khatam! Monthly Unlimited pe upgrade karo. 🚀", 402)
+      return _error("Free 5 captions khatam! Weekly ya Monthly plan lo. 🚀", 402)
     return JsonResponse({"caption": final_caption, "item": _caption_payload(item), "usage": _profile_payload(user)})
+    # profile = _get_profile(user)
+    # if not profile.can_generate():
+    #     return _error("Free limit finished. Upgrade to continue generating captions.", 402)
+    # file = validate_upload(request.FILES.get("media"))
+    # options = _caption_options_from_request(request)
+    # fs = FileSystemStorage()
+    # filename = fs.save(file.name, file)
+    # path = fs.path(filename)
+    # if file.content_type.startswith("video"):
+    #     video = cv2.VideoCapture(path)
+    #     success, image = video.read()
+    #     if not success:
+    #         video.release()
+    #         return _error("Could not process video.")
+    #     frame_path = path + "_frame.jpg"
+    #     cv2.imwrite(frame_path, image)
+    #     video.release()
+    #     path = frame_path
+    # blip_captions = generate_blip_captions(path)
+    # raw_caption = "\n".join(blip_captions)
+    # ocr_text = extract_text(path)
+    # prompt = build_caption_prompt(raw_caption, ocr_text, options)
+    # # caption = generate_instagram_caption(prompt)
+    # # cta_parts = []
+    # # if phones := _extract_phone_numbers(ocr_text):
+    # #     cta_parts.append("Contact: " + ", ".join(phones))
+    # # if websites := _extract_websites(ocr_text):
+    # #     cta_parts.append("Visit: " + ", ".join(websites))
+    # # if cta_parts:
+    # #     caption = f"{caption}\n\n{' | '.join(cta_parts)}"
+    # # hashtags = generate_ai_tool("hashtags", prompt, options)
+    # # final_caption = f"{caption}\n\n{hashtags}"
+    # phones = _extract_phone_numbers(ocr_text)
+    # websites = _extract_websites(ocr_text)
+
+    # contact_info = ""
+    # if phones:
+    #     contact_info += "Contact: " + " | ".join(phones)
+    # if websites:
+    #     contact_info += "\nVisit: " + " | ".join(websites)
+
+    # # Single prompt mein caption + hashtags dono maango
+    # full_prompt = prompt + f"""
+
+    # CONTACT INFO TO INCLUDE AT END (if relevant):
+    # {contact_info}
+
+    # IMPORTANT: Write ONE clean caption followed by 10-15 relevant hashtags.
+    # Format:
+    # [caption text here]
+
+    # [hashtags here]
+    # """
+
+    # final_caption = generate_instagram_caption(full_prompt)
+    # workspace = Workspace.objects.filter(memberships__user=user).first()
+    # item = GeneratedCaption.objects.create(
+    #         user=user, workspace=workspace, media=filename, raw_caption=raw_caption, final_caption=final_caption,
+    #         hashtags=hashtags, ai_model="blip-groq", prompt=prompt, **options,
+    #  )
+    # if not profile.is_premium_active():
+    #     profile.free_generations_used += 1
+    #     profile.save(update_fields=["free_generations_used", "updated_at"])
+    # log_activity(user, "caption.generated", {"caption_id": item.id, **options}, request)
+    # return JsonResponse({"caption": final_caption, "item": _caption_payload(item), "usage": _profile_payload(user)})
 
 
 @csrf_exempt
