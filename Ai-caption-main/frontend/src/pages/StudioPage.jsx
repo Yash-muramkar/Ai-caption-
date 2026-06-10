@@ -46,7 +46,9 @@ export function StudioPage({ user, onUserUpdate }) {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const previewUrl = useObjectUrl(file);
-
+  
+  
+  const [totalCaptions, setTotalCaptions] = useState(0);
 
 
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
@@ -80,6 +82,7 @@ export function StudioPage({ user, onUserUpdate }) {
     try {
       const data = await apiHistory(filters);
       setHistory(data.captions || []);
+      setTotalCaptions(data.total || 0);
     } catch {
       setHistory([]);
     }
@@ -231,7 +234,7 @@ export function StudioPage({ user, onUserUpdate }) {
     ? 'Unlimited' 
     : user.usage?.free_remaining ?? 0
 } />
-          <Metric icon={<Hash />} label="Saved captions" value={history.length} />
+          <Metric icon={<Hash />} label="Saved captions" value={totalCaptions} />
           <Metric icon={<Link />} label="Referral code" value={referrals?.code || user.usage?.referral_code || "-"} />
         </section>
       )}

@@ -22,27 +22,28 @@ function loadRazorpayScript() {
 
 const planCopy = {
   free: {
-    name: "Free",
+    name: "Captionly Free",
     description: "For testing Captionly before upgrading.",
     features: ["5 free captions", "AI-powered generation", "Basic history", "Community support"],
   },
   weekly: {
-    name: "Weekly 20",
+    name: "Captionly Go",
     description: "A focused weekly boost for regular posting.",
     features: ["20 premium captions", "AI-powered generation", "Priority processing", "Premium support"],
   },
   monthly: {
-    name: "Monthly Unlimited",
+    name: "Captionly Pro",
     description: "Best for creators, agencies, and active brands.",
     features: ["Unlimited captions", "AI-powered generation", "Priority processing", "Premium support"],
   },
+
 };
 
 function normalizePlans(plans) {
   const fallbackPlans = [
-    { id: "free", name: "Free", price: 0, duration: "Lifetime", caption_limit: 5 },
-    { id: "weekly", name: "Weekly 20", price: 99, duration: "7 days", caption_limit: 20 },
-    { id: "monthly", name: "Monthly Unlimited", price: 299, duration: "30 days", caption_limit: null },
+    { id: "free", name: "Captionly Free", price: 0, duration: "Lifetime", caption_limit: 5 },
+    { id: "weekly", name: "Captionly Go", price: 99, duration: "7 days", caption_limit: 20 },
+    { id: "monthly", name: "Captionly Pro", price: 299, duration: "30 days", caption_limit: null },
   ];
 
   return (plans.length ? plans : fallbackPlans).map((plan) => ({
@@ -141,7 +142,7 @@ export function BillingPanel({ user, onUserUpdate, payments = [], onCancel, onPa
         <p>Simple pricing, premium caption generation, and a clean billing experience.</p>
       </div>
 
-      <ActivePlanBanner usage={usage} />
+      
 
       {!usage.is_premium && (
         <div className="free-usage-banner">
@@ -155,7 +156,7 @@ export function BillingPanel({ user, onUserUpdate, payments = [], onCancel, onPa
           <PricingCard
             key={plan.id}
             plan={plan}
-            active={activePlan === plan.id}
+            active={usage.is_premium ? usage.plan === plan.id : plan.id === 'free'}
             popular={plan.id === "monthly"}
             paying={isPaying}
             onUpgrade={buyPlan}
@@ -180,7 +181,7 @@ export function BillingPanel({ user, onUserUpdate, payments = [], onCancel, onPa
         <div className="subscription-details">
           <div>
             <span>Current plan</span>
-            <strong>{usage.is_premium ? (usage.plan === 'weekly' ? 'Weekly 20' : 'Unlimited') : "Free"}</strong>
+            <strong>{usage.is_premium ? (usage.plan === 'weekly' ? 'Captionly Go' : 'Captionly Pro') : "Captionly Free"}</strong>
           </div>
           <div>
             <span>Expiry date</span>

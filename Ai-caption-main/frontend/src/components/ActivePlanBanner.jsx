@@ -22,7 +22,9 @@ export function ActivePlanBanner({ usage }) {
           <CheckCircle2 size={15} />
           Active Plan
         </span>
-        <h3>{usage.plan === 'weekly' ? 'Weekly 20 Active' : 'Unlimited Active'}</h3>     
+        <h3>
+          {usage.plan === 'weekly' ? 'Captionly Go Active' : 'Captionly Pro Active'}
+        </h3>      
         <p>
           <CalendarDays size={16} />
           Valid till: {formatDate(usage.premium_until)}

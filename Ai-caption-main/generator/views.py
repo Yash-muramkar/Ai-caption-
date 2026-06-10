@@ -787,8 +787,8 @@ def caption_history_api(request):
         captions = captions.filter(platform=platform)
     if language:
         captions = captions.filter(language__iexact=language)
-    return JsonResponse({"captions": [_caption_payload(item) for item in captions[:100]]})
-
+    total = captions.count()
+    return JsonResponse({"captions": [_caption_payload(item) for item in captions[:100]], "total": total})
 
 @csrf_exempt
 @jwt_required
