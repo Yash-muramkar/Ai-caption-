@@ -5,7 +5,8 @@ import random
 import re
 import secrets
 from datetime import timedelta
-
+import threading
+import concurrent
 import cv2
 import requests
 from django.conf import settings
@@ -64,6 +65,9 @@ CAPTION_OPTIONS = {
     "languages": ["English", "Hindi", "Spanish", "French", "German", "Arabic", "Portuguese", "Japanese"],
     "emoji_levels": [0, 1, 2, 3, 4, 5],
 }
+
+
+
 
 
 def _json_body(request):
@@ -490,7 +494,7 @@ def _generate_caption_for_user(request, user):
         path = frame_path
 
     # OCR
-    ocr_text = extract_text(path)
+    ocr_text = extract_text(path)    
     phones = _extract_phone_numbers(ocr_text, max_numbers=4)
     websites = _extract_websites(ocr_text)
 
@@ -588,6 +592,7 @@ STRICT RULES:
 
 """
 
+
     describe_prompt = f"""You are an elite {platform} caption writer for Indian social media brands.
 
 Look at this image and write the final social media caption in one response.
@@ -618,9 +623,15 @@ WEBSITE: [website or NONE]
 
 Return only this. No headings, no analysis, no explanation.
 """
+    
 
-    raw_description = generate_vision_caption(image_data, mime, describe_prompt)
-    print("GROQ VISION CAPTION READY")
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+        ocr_future = executor.submit(extract_text, path)
+        vision_future = executor.submit(generate_vision_caption, image_data, mime, describe_prompt)
+        ocr_text = ocr_future.result()
+        raw_description = vision_future.result()
+    print("✅ OCR + Vision parallel done")
 
     vision_websites = _extract_websites(raw_description)
     websites = list(dict.fromkeys(websites + vision_websites))
@@ -679,21 +690,30 @@ Return only the caption and hashtags. No headings, no explanation.
     final_caption = _append_contact_info(final_caption, contact_info)
 
     workspace = Workspace.objects.filter(memberships__user=user).first()
-    item = GeneratedCaption.objects.create(
-        user=user, workspace=workspace, media=filename,
-        raw_caption=ocr_text, final_caption=final_caption,
-        hashtags="", ai_model="groq-vision", prompt=prompt_text, **options,
-    )
-    
-    if profile.plan != 'monthly':
-        profile.free_generations_used += 1
-        profile.save(update_fields=["free_generations_used", "updated_at"])
-        log_activity(user, "caption.generated", {"caption_id": item.id, **options}, request)
+   # Limit check pehle karo - before saving
     if not profile.can_generate():
-      if profile.plan == 'weekly' and profile.is_premium_active():
-        return _error("Weekly 20 limit khatam! Monthly Unlimited pe upgrade karo. 🚀", 402)
-      return _error("Free 5 captions khatam! Weekly ya Monthly plan lo. 🚀", 402)
-    return JsonResponse({"caption": final_caption, "item": _caption_payload(item), "usage": _profile_payload(user)})
+        if profile.plan == 'weekly' and profile.is_premium_active():
+            return _error("Weekly 20 limit khatam! Captionly Pro pe upgrade karo. 🚀", 402)
+        return _error("Free 5 captions khatam! Captionly Go ya Pro plan lo. 🚀", 402)
+
+    # Caption jaldi bhejo, saving background mein
+    def save_in_background():
+        try:
+            item = GeneratedCaption.objects.create(
+                user=user, workspace=workspace, media=filename,
+                raw_caption=ocr_text, final_caption=final_caption,
+                hashtags="", ai_model="groq-vision", prompt=prompt_text, **options,
+            )
+            if profile.plan != 'monthly':
+                profile.free_generations_used += 1
+                profile.save(update_fields=["free_generations_used", "updated_at"])
+            log_activity(user, "caption.generated", {"caption_id": item.id, **options}, request)
+        except Exception as e:
+            print("Background save error:", e)
+
+    threading.Thread(target=save_in_background, daemon=True).start()
+
+    return JsonResponse({"caption": final_caption, "usage": _profile_payload(user)})
     # profile = _get_profile(user)
     # if not profile.can_generate():
     #     return _error("Free limit finished. Upgrade to continue generating captions.", 402)

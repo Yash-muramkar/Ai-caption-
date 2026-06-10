@@ -1,5 +1,5 @@
 import { BarChart3, Hash, KeyRound, Link, Megaphone, Send, UserRound, WandSparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+ 
 import {
   apiAiTool,
   apiAnalytics,
@@ -19,6 +19,9 @@ import { FileDropzone } from "../components/FileDropzone.jsx";
 import { HistoryPanel } from "../components/HistoryPanel.jsx";
 import { MediaPreview } from "../components/MediaPreview.jsx";
 import { useObjectUrl } from "../hooks/useObjectUrl.js";
+
+
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const defaultOptions = {
   tone: "friendly",
@@ -47,7 +50,13 @@ export function StudioPage({ user, onUserUpdate }) {
   const [isLoading, setIsLoading] = useState(false);
   const previewUrl = useObjectUrl(file);
   
-  
+  const [timer, setTimer] = useState(0);
+  const [timerActive, setTimerActive] = useState(false);
+  const timerRef = useRef(null);
+
+
+
+
   const [totalCaptions, setTotalCaptions] = useState(0);
 
 
@@ -118,6 +127,11 @@ export function StudioPage({ user, onUserUpdate }) {
     }
     setIsLoading(true);
     setError("");
+    setTimer(0);
+    setTimerActive(true);
+    timerRef.current = setInterval(() => {
+        setTimer(prev => prev + 1);
+    }, 1000);
     try {
       const data = await apiGenerateCaption(file, options);
       setCaption(data.caption || "");
@@ -134,6 +148,8 @@ export function StudioPage({ user, onUserUpdate }) {
       }
     } finally {
       setIsLoading(false);
+      clearInterval(timerRef.current);
+      setTimerActive(false);
     }
   }
 
@@ -218,6 +234,11 @@ export function StudioPage({ user, onUserUpdate }) {
                 </div>
               )}
             {error && <div className="error-box">{error}</div>}
+            {isLoading && (
+    <div style={{textAlign:"center", fontSize:"14px", color:"#666", marginBottom:"8px"}}>
+        ⏱️ Generating... {timer}s
+    </div>
+)}
             <button className="primary-button" type="button" disabled={!file || isLoading} onClick={generateCaption}>
               <WandSparkles size={19} />
               {isLoading ? "Generating caption" : "Generate caption"}

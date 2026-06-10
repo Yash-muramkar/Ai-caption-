@@ -10,22 +10,34 @@ reader = None
 def get_reader():
     global reader
     if reader is None:
-        reader = easyocr.Reader(['en', 'hi'], gpu=False)
+        reader = easyocr.Reader(['en',], gpu=False)
     return reader
-
 
 def extract_text(image_path):
     try:
-        result = get_reader().readtext(image_path, detail=0, paragraph=True)
-        text = "\n".join(result).strip()
+        img = Image.open(image_path)
+        # Fast pre-check — agar image bahut simple hai toh skip
+        text = pytesseract.image_to_string(img, config='--psm 11').strip()
         if text:
-            print("✅ EasyOCR success")
+            print("✅ Tesseract fast success")
             return text
-        else:
-            return _tesseract_fallback(image_path)
+        return ""
     except Exception as e:
-        print(f"❌ EasyOCR failed: {e}")
-        return _tesseract_fallback(image_path)
+        print(f"❌ OCR failed: {e}")
+        return ""
+
+# def extract_text(image_path):
+#     try:
+#         result = get_reader().readtext(image_path, detail=0, paragraph=True)
+#         text = "\n".join(result).strip()
+#         if text:
+#             print("✅ EasyOCR success")
+#             return text
+#         else:
+#             return _tesseract_fallback(image_path)
+#     except Exception as e:
+#         print(f"❌ EasyOCR failed: {e}")
+#         return _tesseract_fallback(image_path)
 
 
 def _tesseract_fallback(image_path):
