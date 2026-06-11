@@ -39,7 +39,7 @@ export function PaymentHistory({ payments = [] }) {
             <tbody>
               {payments.slice(0, 8).map((payment) => (
                 <tr key={payment.id}>
-                  <td>{payment.plan}</td>
+                  <td>{payment.plan === 'monthly' ? 'Captionly Pro' : payment.plan === 'weekly' ? 'Captionly Go' : 'Captionly Free'}</td>
                   <td>₹{payment.amount}</td>
                   <td>
                     <span className="payment-status">{payment.status}</span>
