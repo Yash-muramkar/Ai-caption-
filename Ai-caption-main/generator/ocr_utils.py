@@ -10,7 +10,7 @@ reader = None
 def get_reader():
     global reader
     if reader is None:
-        reader = easyocr.Reader(['en',], gpu=False)
+        reader = easyocr.Reader(['en','hi'], gpu=False)
     return reader
 
 def extract_text(image_path):
@@ -19,7 +19,7 @@ def extract_text(image_path):
         # Fast pre-check — agar image bahut simple hai toh skip
         text = pytesseract.image_to_string(img, config='--psm 11').strip()
         if text:
-            print("✅ Tesseract fast success")
+            # print("✅ Tesseract fast success")
             return text
         return ""
     except Exception as e:

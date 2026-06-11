@@ -109,7 +109,7 @@ def generate_vision_caption(image_data, mime_type, prompt_text):
         )
 
         result = chat.choices[0].message.content.strip()
-        print("✅ GROQ VISION SUCCESS")
+        # print("✅ GROQ VISION SUCCESS")
         return result
 
     except Exception as e:

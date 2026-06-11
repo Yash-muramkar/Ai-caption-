@@ -109,13 +109,33 @@ def _extract_websites(text):
     pattern = r'(?:https?://)?(?:www\.)?([a-zA-Z0-9\-]+\.[a-zA-Z]{2,})(?:/[^\s]*)?'
     matches = re.findall(pattern, text)
     
-    # Clean aur deduplicate
     websites = []
     seen = set()
+    
+    # Known garbage OCR patterns
+    skip_words = ['jpeg', 'jpg', 'png', 'gif', 'mp4', 'gmail', 
+                  'worw', 'wworw', 'vww', 'wwww', 'ww.', 'yww',
+                  'google', 'facebook', 'instagram', 'youtube']
+    
     for match in matches:
-        # Phone numbers aur IPs ignore karo
-        if re.match(r'^\d+\.\d+', match):
+        match = match.strip().rstrip('.')
+        
+        # IPs aur numbers ignore
+        if re.match(r'^\d', match):
             continue
+        
+        # Garbage patterns ignore
+        if any(s in match.lower() for s in skip_words):
+            continue
+        
+        # Too short ignore
+        if len(match) < 5:
+            continue
+            
+        # Valid domain check - must have proper TLD
+        if not re.search(r'\.(com|in|net|org|co|io|ai|info|biz)$', match.lower()):
+            continue
+        
         url = f"www.{match}" if not match.startswith("www.") else match
         if url not in seen:
             seen.add(url)
@@ -496,13 +516,16 @@ def _generate_caption_for_user(request, user):
     # OCR
     ocr_text = extract_text(path)    
     phones = _extract_phone_numbers(ocr_text, max_numbers=4)
-    websites = _extract_websites(ocr_text)
+    # Vision se bhi phones try karo agar OCR ne miss kiya
+     
 
-    contact_info = ""
-    if phones:
-        contact_info += "Contact: " + " | ".join(phones)
-    if websites:
-        contact_info += "\nVisit: " + " | ".join(websites)
+    websites = _extract_websites(ocr_text)
+     
+    # contact_info = ""
+    # if phones:
+    #     contact_info += "Contact: " + " | ".join(phones)
+    # if websites:
+    #     contact_info += "\nVisit: " + " | ".join(websites)
 
     # Image to base64
     import base64
@@ -631,17 +654,54 @@ Return only this. No headings, no analysis, no explanation.
         vision_future = executor.submit(generate_vision_caption, image_data, mime, describe_prompt)
         ocr_text = ocr_future.result()
         raw_description = vision_future.result()
-    print("✅ OCR + Vision parallel done")
-
+    # print("✅ OCR + Vision parallel done")
+    # print("OCR TEXT:", repr(ocr_text))
+    contact_parts = []
+    websites = _extract_websites(ocr_text)
     vision_websites = _extract_websites(raw_description)
     websites = list(dict.fromkeys(websites + vision_websites))
-    contact_parts = []
+
+    phones = _extract_phone_numbers(ocr_text, max_numbers=4)
+    if not phones:
+        phones = _extract_phone_numbers(raw_description, max_numbers=4)
+
     if phones:
         contact_parts.append("Contact: " + " | ".join(phones))
     if websites:
         contact_parts.append("Visit: " + " | ".join(websites))
     contact_info = "\n".join(contact_parts)
+    # contact_parts = []
+    # websites = _extract_websites(ocr_text)
+    # vision_websites = _extract_websites(raw_description)
+    # websites = list(dict.fromkeys(websites + vision_websites))
 
+    # phones = _extract_phone_numbers(ocr_text, max_numbers=4)
+
+    # # Agar OCR se nahi mila toh Groq se poocho
+    # if not phones:
+    #     phone_prompt = """Look at this image and extract ALL phone numbers you can see.
+    # Return ONLY the phone numbers, one per line, in format: +91XXXXXXXXXX
+    # If no phone numbers found, return: NONE"""
+        
+    #     phone_result = generate_vision_caption(image_data, mime, phone_prompt)
+         
+        
+    #     if "NONE" not in phone_result:
+    #         phones = _extract_phone_numbers(phone_result, max_numbers=4)
+
+    # # phones = _extract_phone_numbers(ocr_text, max_numbers=4)
+    # # if not phones:
+    # #     phones = _extract_phone_numbers(raw_description, max_numbers=4)
+    #     vision_websites = _extract_websites(raw_description)
+    #     websites = list(dict.fromkeys(websites + vision_websites))
+    #     contact_parts = []
+    # if phones:
+    #     contact_parts.append("Contact: " + " | ".join(phones))
+    # if websites:
+    #     contact_parts.append("Visit: " + " | ".join(websites))
+    # contact_info = "\n".join(contact_parts)
+     
+     
     # Step 2 — Ab us description ko prompt mein add karo
     prompt_text = prompt_text + f"""
 

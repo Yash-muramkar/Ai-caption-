@@ -1279,3 +1279,295 @@ select:focus {
     height: 260px;
   }
 }
+/* ===== DARK THEME COMPLETE REDESIGN ===== */
+:root[data-theme="dark"] {
+  color: #e2e8f0;
+  background: #0d1117;
+}
+
+:root[data-theme="dark"] body {
+  background: linear-gradient(180deg, #0d1117 0%, #0d1117 100%);
+}
+
+/* Topbar & Shell */
+:root[data-theme="dark"] .user-box {
+  background: #161b22;
+  border-color: #30363d;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .tabbar {
+  background: #161b22;
+  border-color: #30363d;
+}
+
+:root[data-theme="dark"] .tabbar button {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .tabbar button.active {
+  color: #fff;
+  background: #2563eb;
+}
+
+/* Panels */
+:root[data-theme="dark"] .panel {
+  background: #161b22;
+  border-color: #30363d;
+  box-shadow: 0 14px 38px rgba(0,0,0,0.4);
+}
+
+:root[data-theme="dark"] .panel-header {
+  border-color: #30363d;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .panel h2 {
+  color: #e2e8f0;
+}
+
+/* Dropzone */
+:root[data-theme="dark"] .dropzone {
+  background: #1c2128;
+  border-color: #388bfd;
+  color: #388bfd;
+}
+
+:root[data-theme="dark"] .dropzone strong {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .dropzone span {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .dropzone.is-dragging {
+  background: #1f2d3d;
+  border-color: #58a6ff;
+}
+
+/* Inputs */
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  background: #1c2128;
+  border-color: #30363d;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] input:focus,
+:root[data-theme="dark"] textarea:focus,
+:root[data-theme="dark"] select:focus {
+  border-color: #388bfd;
+  box-shadow: 0 0 0 3px rgba(56,139,253,0.15);
+}
+
+:root[data-theme="dark"] label {
+  color: #8b949e;
+}
+
+/* Control grid */
+:root[data-theme="dark"] .control-grid {
+  border-color: #30363d;
+}
+
+/* Buttons */
+:root[data-theme="dark"] .secondary-button {
+  color: #e2e8f0;
+  background: #21262d;
+  border-color: #30363d;
+}
+
+:root[data-theme="dark"] .secondary-button:hover {
+  background: #2d333b;
+  border-color: #388bfd;
+}
+
+:root[data-theme="dark"] .icon-button {
+  color: #e2e8f0;
+  background: #21262d;
+  border-color: #30363d;
+}
+
+/* History */
+:root[data-theme="dark"] .history-item {
+  background: #1c2128;
+  border-color: #30363d;
+}
+
+:root[data-theme="dark"] .history-item p {
+  color: #c9d1d9;
+}
+
+:root[data-theme="dark"] .file-row {
+  color: #8b949e;
+}
+
+/* Metric cards */
+:root[data-theme="dark"] .metric-card {
+  background: #161b22;
+  border-color: #30363d;
+  box-shadow: 0 14px 38px rgba(0,0,0,0.4);
+}
+
+:root[data-theme="dark"] .metric-card span {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .metric-card strong {
+  color: #e2e8f0;
+}
+
+/* Login card */
+:root[data-theme="dark"] .login-card {
+  background: #161b22;
+  border-color: #30363d;
+}
+
+/* Error / Success */
+:root[data-theme="dark"] .error-box {
+  background: #2d1a1e;
+  border-color: #6e2030;
+  color: #fca5a5;
+}
+
+:root[data-theme="dark"] .success-box {
+  background: #1a2e1e;
+  border-color: #2ea043;
+  color: #56d364;
+}
+
+/* Billing */
+:root[data-theme="dark"] .billing-hero h2 {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .billing-hero p {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .billing-eyebrow {
+  background: #1c2128;
+  border-color: #30363d;
+  color: #58a6ff;
+}
+
+:root[data-theme="dark"] .free-usage-banner {
+  background: #1c2128;
+  border-color: #30363d;
+  color: #58a6ff;
+}
+
+:root[data-theme="dark"] .billing-page .pricing-card {
+  background: #161b22;
+  border-color: #30363d;
+  box-shadow: 0 18px 44px rgba(0,0,0,0.35);
+}
+
+:root[data-theme="dark"] .pricing-card:hover {
+  border-color: #388bfd;
+}
+
+:root[data-theme="dark"] .pricing-card.is-active {
+  border-color: #388bfd;
+  box-shadow: 0 0 0 3px rgba(56,139,253,0.2);
+}
+
+:root[data-theme="dark"] .pricing-card h3 {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .pricing-card p {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .plan-price strong {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .plan-price span {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .feature-list li {
+  color: #c9d1d9;
+}
+
+:root[data-theme="dark"] .popular-badge {
+  color: #0d1117;
+  background: #58a6ff;
+}
+
+:root[data-theme="dark"] .pricing-cta {
+  color: #fff;
+  background: #2563eb;
+  box-shadow: 0 8px 24px rgba(37,99,235,0.3);
+}
+
+:root[data-theme="dark"] .pricing-cta:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+:root[data-theme="dark"] .pricing-cta.is-muted,
+:root[data-theme="dark"] .pricing-cta:disabled {
+  color: #8b949e;
+  background: #21262d;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .subscription-management,
+:root[data-theme="dark"] .payment-history-card {
+  background: #161b22;
+  border-color: #30363d;
+}
+
+:root[data-theme="dark"] .subscription-details > div {
+  background: #1c2128;
+  border-color: #30363d;
+}
+
+:root[data-theme="dark"] .subscription-details strong {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .billing-section-heading h3 {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .payment-table th,
+:root[data-theme="dark"] .payment-table td {
+  border-color: #30363d;
+}
+
+:root[data-theme="dark"] .payment-table th {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .payment-table td {
+  color: #c9d1d9;
+}
+
+:root[data-theme="dark"] .empty-payment-state {
+  background: #1c2128;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .mini-table > div {
+  background: #1c2128;
+  border-color: #30363d;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .plan-card {
+  background: #1c2128;
+  border-color: #30363d;
+}
+
+:root[data-theme="dark"] .muted,
+:root[data-theme="dark"] .brand p,
+:root[data-theme="dark"] .login-card p,
+:root[data-theme="dark"] .plan-card p,
+:root[data-theme="dark"] .plan-card span {
+  color: #8b949e;
+}
