@@ -29,7 +29,7 @@ const planCopy = {
   weekly: {
     name: "Captionly Go",
     description: "A focused weekly boost for regular posting.",
-    features: ["20 premium captions", "AI-powered generation", "Priority processing", "Premium support"],
+    features: ["15 premium captions", "AI-powered generation", "Priority processing", "Premium support"],
   },
   monthly: {
     name: "Captionly Pro",
@@ -42,7 +42,7 @@ const planCopy = {
 function normalizePlans(plans) {
   const fallbackPlans = [
     { id: "free", name: "Captionly Free", price: 0, duration: "Lifetime", caption_limit: 5 },
-    { id: "weekly", name: "Captionly Go", price: 99, duration: "7 days", caption_limit: 20 },
+    { id: "weekly", name: "Captionly Go", price: 99, duration: "7 days", caption_limit: 15 },
     { id: "monthly", name: "Captionly Pro", price: 299, duration: "30 days", caption_limit: null },
   ];
 

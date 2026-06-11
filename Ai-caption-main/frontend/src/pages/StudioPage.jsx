@@ -249,7 +249,11 @@ export function StudioPage({ user, onUserUpdate }) {
 
       {activeTab === "dashboard" && (
         <section className="metrics-grid">
-          <Metric icon={<UserRound />} label="Plan" value={user.usage?.plan || "free"} />
+          <Metric icon={<UserRound />} label="Plan" value={
+  user.usage?.plan === 'monthly' ? 'Captionly Pro' :
+  user.usage?.plan === 'weekly' ? 'Captionly Go' :
+  'Captionly Free'
+} />
           <Metric icon={<WandSparkles />} label="Remaining captions" value={
   user.usage?.is_premium && user.usage?.plan === 'monthly' 
     ? 'Unlimited' 
