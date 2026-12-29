@@ -3,7 +3,7 @@ import { BadgeIndianRupee, Check, Loader2, Sparkles } from "lucide-react";
 export function PricingCard({ plan, active, popular, paying, onUpgrade }) {
   const isFree = plan.price === 0;
   const features = plan.features || [];
-
+  
   return (
     <article className={`pricing-card ${active ? "is-active" : ""} ${popular ? "is-popular" : ""}`}>
       {popular && <span className="popular-badge">Most Popular</span>}
@@ -27,7 +27,7 @@ export function PricingCard({ plan, active, popular, paying, onUpgrade }) {
           <li key={feature}>
             <Check size={16} />
             <span>{feature}</span>
-          </li>
+          </li>         
         ))}
       </ul>
 

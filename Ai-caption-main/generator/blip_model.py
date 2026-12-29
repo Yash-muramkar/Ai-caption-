@@ -1,4 +1,3 @@
-from transformers import BlipProcessor, BlipForConditionalGeneration
 from PIL import Image
 import torch
 import cv2
@@ -9,10 +8,21 @@ _processor = None
 _model = None
 
 
+def _load_blip_classes():
+    try:
+        from transformers import BlipProcessor, BlipForConditionalGeneration
+    except Exception as exc:
+        raise RuntimeError(
+            "BLIP captioning is unavailable because the optional Transformers/torchvision stack could not be imported."
+        ) from exc
+    return BlipProcessor, BlipForConditionalGeneration
+
+
 def get_blip():
     global _processor, _model
     if _processor is None or _model is None:
         print("Loading BLIP model once...")
+        BlipProcessor, BlipForConditionalGeneration = _load_blip_classes()
         _processor = BlipProcessor.from_pretrained("Salesforce/blip-image-captioning-large")
         _model = BlipForConditionalGeneration.from_pretrained("Salesforce/blip-image-captioning-large").to(device)
         _model.eval()
@@ -65,7 +75,11 @@ def resize_image(image, max_size=1024):
 
 def generate_blip_captions(image_path, num_captions=3):
 
-    processor, model = get_blip()
+    try:
+        processor, model = get_blip()
+    except Exception as exc:
+        raise RuntimeError("BLIP captioning is unavailable in this environment.") from exc
+
     image = load_image(image_path)
     image = resize_image(image)
 

@@ -290,6 +290,7 @@ export function StudioPage({ user, onUserUpdate }) {
           <div className="mini-table">
             {apiKeys.map((key) => <div key={key.id}><span>{key.name}</span><span>{key.prefix}</span><span>{key.last_used_at ? "Used" : "New"}</span></div>)}
           </div>
+          
         </section>
       )}
 

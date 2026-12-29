@@ -1,25 +1,37 @@
-import easyocr
-import pytesseract
 from PIL import Image
 
-pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+try:
+    import pytesseract
+except Exception:
+    pytesseract = None
+
+try:
+    import easyocr
+except Exception:
+    easyocr = None
+
+if pytesseract is not None:
+    pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
 # Reader ek baar initialize hoga — slow first time but then fast
 reader = None
 
+
 def get_reader():
     global reader
-    if reader is None:
+    if reader is None and easyocr is not None:
         reader = easyocr.Reader(['en','hi'], gpu=False)
     return reader
+
 
 def extract_text(image_path):
     try:
         img = Image.open(image_path)
+        if pytesseract is None:
+            return ""
         # Fast pre-check — agar image bahut simple hai toh skip
         text = pytesseract.image_to_string(img, config='--psm 11').strip()
         if text:
-            # print("✅ Tesseract fast success")
             return text
         return ""
     except Exception as e:
